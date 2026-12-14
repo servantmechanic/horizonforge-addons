@@ -1,6 +1,6 @@
 {
     "name": "School Core",
-    "version": "19.0.0.7.0",
+    "version": "19.0.0.8.0",
     "category": "School",
     "summary": "School records for small schools: years, grading periods, "
                "grade levels, homerooms, students, patrons, courses, classes, enrollments",
@@ -21,8 +21,11 @@
         "views/school_student_views.xml",
         "views/res_partner_views.xml",
         "views/res_config_settings_views.xml",
+        "views/res_users_views.xml",
+        "views/school_settings_views.xml",
         "wizard/school_year_setup_views.xml",
         "wizard/school_setup_guide_views.xml",
+        "wizard/school_staff_views.xml",
         "views/menus.xml",
         "report/school_calendar_report.xml",
     ],

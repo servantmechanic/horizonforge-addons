@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from .school_assignment import ENTRY_MODES
 
@@ -34,6 +34,7 @@ class SchoolSection(models.Model):
         return (
             self.entry_mode
             or self.course_id.entry_mode
+            or ("letter" if self.grading_type == "letter" else False)
             or self.env.company.school_entry_mode
         )
 
@@ -65,7 +66,7 @@ class SchoolSection(models.Model):
         Assignment = self.env["school.assignment"]
         vals_list = []
         for section in self:
-            if section.year_id != period.year_id or section.grading_type != "percent":
+            if section.year_id != period.year_id or section.grading_type == "comment":
                 continue
             days = section.year_id._get_school_days(period.date_start, period.date_end)
             # A day that became a day off: its scheduled assignments go,
@@ -154,17 +155,17 @@ class SchoolSection(models.Model):
         user = self.env.user
         if user.has_group("horizonforge_school_core.group_school_admin"):
             return True
-        return not period.locked and user in (self.teacher_id | self.co_teacher_ids)
+        return not period.locked and self._is_my_class(user)
 
     @api.model
     def _gradebook_sections(self):
-        """Classes the user picks from: their own, or all for the office,
-        in the current school year."""
+        """Classes the user picks from: their own (with their homeroom's
+        classes), or all for the office, in the current school year."""
         user = self.env.user
-        domain = [("year_id.is_current", "=", True), ("course_id.grading_type", "=", "percent")]
+        domain = [("year_id.is_current", "=", True), ("course_id.grading_type", "!=", "comment")]
         if not user.has_group("horizonforge_school_core.group_school_office"):
-            domain += ["|", ("teacher_id", "=", user.id), ("co_teacher_ids", "in", user.id)]
-        own = lambda s: user not in (s.teacher_id | s.co_teacher_ids)  # noqa: E731
+            domain += self._my_classes_domain(user)
+        own = lambda s: not s._is_my_class(user)  # noqa: E731
         return self.search(domain).sorted(
             lambda s: (own(s), s.course_id.sequence, s.course_id.name or "", s.name or "", s.id)
         )
@@ -179,30 +180,39 @@ class SchoolSection(models.Model):
             "sections": [{"id": s.id, "name": s.display_name} for s in sections | section],
             "enter_direction": self.env.user.school_enter_direction,
             "name_order": self.env.user.school_name_order,
+            "cell_letters": self.env.user.school_cell_letters,
+            "tab_adds_column": self.env.user.school_tab_adds_column,
             "section_id": section.id,
         }
         if not section:
             return result
         section.check_access("read")
         periods = section.year_id.period_ids
+        today = fields.Date.context_today(self)
+        current = periods.filtered(lambda p: p.date_start <= today <= p.date_end)[:1]
         period = periods.filtered(lambda p: p.id == period_id)
         if not period:
-            today = fields.Date.context_today(self)
             period = (
-                periods.filtered(lambda p: p.date_start <= today <= p.date_end)
+                current
                 or periods.filtered(lambda p: p.date_start > today)[:1]
                 or periods[-1:]
             )
         result.update({
             "periods": [{"id": p.id, "name": p.name, "locked": p.locked} for p in periods],
             "period_id": period.id,
-            "today": fields.Date.to_string(fields.Date.context_today(self)),
+            "current_period_id": current.id,
+            "today": fields.Date.to_string(today),
             "entry_mode": section._get_entry_mode(),
+            "letter_only": section.grading_type == "letter",
+            "grade_decimals": self.env.company.school_grade_decimals,
+            "missing_as_zero": self.env.company.school_missing_work == "zero",
             "can_edit": bool(period) and section._gradebook_can_edit(period),
             "locked": period.locked,
             "has_schedule": bool(section.course_id.assignment_template_ids.filtered("is_scheduled")),
+            "fill_hint": section._gradebook_fill_hint(),
+            "status_note": section._gradebook_status_note(),
             "categories": [
-                {"id": c.id, "name": c.name, "code": c.code, "color": c.color}
+                {"id": c.id, "name": c.name, "code": c.code, "color": c.color, "shortcut": c.shortcut or ""}
                 for c in self.env["school.score.category"].with_context(active_test=False).search([])
             ],
             "assignments": [],
@@ -222,6 +232,8 @@ class SchoolSection(models.Model):
                 "category_id": a.category_id.id,
                 "max_points": a.max_points,
                 "entry_mode": a.entry_mode,
+                "note": a.note or "",
+                "attachment_count": a.attachment_count,
             }
             for a in assignments
         ]
@@ -231,14 +243,45 @@ class SchoolSection(models.Model):
             lambda e: e.date_start <= period.date_end
             and (not e.date_end or e.date_end >= period.date_start)
         )
-        students = enrollments.student_id.with_context(active_test=False)
-        result["students"] = students._grid_rows()
+        students = section._gradebook_visible_students(
+            enrollments.student_id.with_context(active_test=False)
+        )
+        rows = students._grid_rows()
+        scales = {}
+        for row in rows:
+            scale = section._get_grading_scale(students.browse(row["id"]))
+            row["scale_id"] = scale.id
+            if scale and scale.id not in scales:
+                scales[scale.id] = [
+                    {"letter": line.letter, "min": line.min_percent, "value": line.entry_percent}
+                    for line in scale.line_ids.sorted("min_percent", reverse=True)
+                ]
+        result["students"] = rows
+        result["scales"] = scales
+        result["comments"] = {
+            mark.student_id.id: mark.comment
+            for mark in self.env["school.period.mark"].search([
+                ("section_id", "=", section.id), ("period_id", "=", period.id),
+                ("student_id", "in", students.ids), ("comment", "!=", False),
+            ])
+        }
         result["scores"] = [
             score._cell()
             for score in self.env["school.score"].search([("assignment_id", "in", assignments.ids)])
         ]
         result.update(section._gradebook_grades(period, students))
         return result
+
+    def _gradebook_visible_students(self, students):
+        """A homeroom teacher who doesn't teach the class sees only their
+        own homeroom's students in it (the others' scores are closed)."""
+        self.ensure_one()
+        user = self.env.user
+        if user in (self.teacher_id | self.co_teacher_ids) or user.has_group(
+            "horizonforge_school_core.group_school_office"
+        ):
+            return students
+        return students.filtered(lambda s: s.homeroom_id.teacher_id == user)
 
     def _gradebook_grades(self, period, students=None):
         """The grid's grade column: each student's period grade and
@@ -272,13 +315,135 @@ class SchoolSection(models.Model):
             },
         }
 
+    def gradebook_add_assignment(self, period_id, after_id=False, category_id=False):
+        """The next assignment, from the grid: Tab past the last column,
+        the + column, or a key in an empty grading period.
+
+        After ``after_id``: on the next school day of the grading period
+        (the same day at its end). Without one (nothing in the period
+        yet): on the period's first school day, or the next school day
+        from today when the period has started. The category is
+        ``category_id``, else that of the assignment before (or the class's
+        last one, or the first category); points and entry mode as the
+        last of that category; named after it (Lesson 13), so numbering
+        runs on through the year."""
+        self.ensure_one()
+        period = self.env["school.period"].browse(period_id)
+        if not self._gradebook_can_edit(period):
+            raise AccessError(_("You can't add assignments to this class for %(period)s.", period=period.name))
+        Assignment = self.env["school.assignment"]
+        after = Assignment.browse(after_id).exists() if after_id else Assignment
+        if after_id and (after.section_id != self or after.period_id != period):
+            raise UserError(_("The grid changed meanwhile: reload it and try again."))
+        last = Assignment.search([("section_id", "=", self.id)], order="date desc, sequence desc, id desc", limit=1)
+        category = (
+            self.env["school.score.category"].browse(category_id)
+            if category_id else (after or last).category_id
+        ) or self.env["school.score.category"].search([], limit=1)
+        if not category:
+            raise UserError(_("Add a score category first (Configuration, Score Categories)."))
+        like = Assignment.search([
+            ("section_id", "=", self.id), ("category_id", "=", category.id),
+        ], order="date desc, sequence desc, id desc", limit=1)
+        if after:
+            days = self.year_id._get_school_days(after.date + timedelta(days=1), period.date_end)
+            date = days[0] if days else after.date
+        else:
+            today = fields.Date.context_today(self)
+            start = today if period.date_start <= today <= period.date_end else period.date_start
+            days = self.year_id._get_school_days(start, period.date_end)
+            date = days[0] if days else start
+        vals = {
+            "section_id": self.id,
+            "name": Assignment._suggest_name(self, category),
+            "date": date,
+            "period_id": period.id,
+            "category_id": category.id,
+            "max_points": like.max_points if like else 100.0,
+            "entry_mode": like.entry_mode if like else self._get_entry_mode(),
+            "sequence": after.sequence + 1 if after else 10,
+        }
+        vals = self._gradebook_next_assignment_vals(vals, forced_category=bool(category_id))
+        return Assignment.create(vals).id
+
+    def _gradebook_next_assignment_vals(self, vals, forced_category=False):
+        """The values of the next assignment the grid adds. The planner
+        fills them from the course's pacing guide."""
+        return vals
+
+    def gradebook_set_category(self, assignment_id, category_id):
+        """A category's shortcut key on a column: the assignment becomes
+        that category. A name the grid gave it (Lesson 13) follows: Test 5."""
+        self.ensure_one()
+        assignment = self.env["school.assignment"].browse(assignment_id)
+        category = self.env["school.score.category"].browse(category_id)
+        if assignment.section_id != self or assignment.category_id == category:
+            return assignment.name
+        Assignment = self.env["school.assignment"]
+        vals = {"category_id": category.id}
+        if assignment.name == Assignment._suggest_name(self, assignment.category_id, exclude=assignment):
+            vals["name"] = Assignment._suggest_name(self, category, exclude=assignment)
+        assignment.write(vals)
+        return assignment.name
+
+    def gradebook_set_comment(self, period_id, student_id, comment):
+        """Save a student's report card comment for the grading period,
+        from the grid's Comments column."""
+        self.ensure_one()
+        period = self.env["school.period"].browse(period_id)
+        if not self._gradebook_can_edit(period):
+            raise AccessError(_("You can't change this class's comments for %(period)s.", period=period.name))
+        Mark = self.env["school.period.mark"]
+        mark = Mark.search([
+            ("section_id", "=", self.id), ("period_id", "=", period.id), ("student_id", "=", student_id),
+        ], limit=1)
+        comment = (comment or "").strip() or False
+        if mark:
+            mark.comment = comment
+        elif comment:
+            Mark.create({
+                "section_id": self.id, "period_id": period.id, "student_id": student_id, "comment": comment,
+            })
+        return comment or ""
+
+    @api.model
+    def gradebook_set_cell_letters(self, show):
+        self.env.user.school_cell_letters = bool(show)
+        return True
+
     @api.model
     def gradebook_set_enter_direction(self, direction):
         self.env.user.school_enter_direction = direction
         return True
 
+    def _can_fill_ahead(self):
+        """Whether Fill ahead has something to fill this class from."""
+        self.ensure_one()
+        return bool(self.course_id.assignment_template_ids.filtered("is_scheduled"))
+
+    def _fill_ahead(self, period):
+        """Fill ahead: the scheduled assignments of the grading period. The
+        planner fills from the pacing guide instead, when there is one.
+        Returns the assignments created."""
+        self.ensure_one()
+        return self._generate_assignments(period)
+
+    def _gradebook_status_note(self):
+        """A short line for the grid's top bar, or False. The planner
+        shows the class's progress through its pacing guide."""
+        return False
+
+    def _gradebook_fill_hint(self):
+        """What the grid's Fill ahead button does for this class, or False
+        when it has nothing to fill from. The planner adds pacing guides."""
+        self.ensure_one()
+        if self.course_id.assignment_template_ids.filtered("is_scheduled"):
+            return _("Create this grading period's assignments from the course's schedule")
+        return False
+
     def gradebook_generate(self, period_id):
-        """Generate the scheduled assignments from the grid's button."""
+        """Fill ahead, from the grid's button: the scheduled assignments of
+        the grading period. Returns ``{"count", "message"}``."""
         self.ensure_one()
         period = self.env["school.period"].browse(period_id)
         if not self.course_id.assignment_template_ids.filtered("is_scheduled"):
@@ -287,4 +452,9 @@ class SchoolSection(models.Model):
                 "Gradebook, Assignment Schedules.",
                 course=self.course_id.name,
             ))
-        return len(self._generate_assignments(period))
+        count = len(self._generate_assignments(period))
+        return {
+            "count": count,
+            "message": _("%(count)s assignments created from the schedule.", count=count) if count
+            else _("Nothing to add: the schedule's assignments are all there."),
+        }

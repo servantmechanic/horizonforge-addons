@@ -15,6 +15,7 @@
                 <field name="entry_mode"/>
                 <field name="period_id" options="{'no_create': True}" optional="show"/>
                 <field name="unscored_count" optional="show" decoration-warning="unscored_count"/>
+                <field name="attachment_count" optional="hide" string="Files"/>
             </list>
         </field>
     </record>
@@ -45,6 +46,10 @@
                                    invisible="context.get('school_gradebook_dialog')"/>
                         </group>
                     </group>
+                    <field name="note" placeholder="Notes: pages, what it covers, answers..." nolabel="1"/>
+                    <div class="mt-2">
+                        <field name="attachment_ids" widget="many2many_binary" string="Add a file" nolabel="1"/>
+                    </div>
                 </sheet>
             </form>
         </field>
@@ -63,13 +68,14 @@
                 <field name="category_id"/>
                 <field name="period_id"/>
                 <filter name="my_classes" string="My Classes"
-                        domain="['|', ('section_id.teacher_id', '=', uid), ('section_id.co_teacher_ids', 'in', uid)]"/>
+                        domain="['|', '|', ('section_id.teacher_id', '=', uid), ('section_id.co_teacher_ids', 'in', uid), ('section_id.enrollment_ids.student_id.homeroom_id.teacher_id', '=', uid)]"/>
                 <separator/>
                 <filter name="current_year" string="Current Year" domain="[('section_id.year_id.is_current', '=', True)]"/>
                 <filter name="current_period" string="Current Grading Period" domain="[('period_id.is_current', '=', True)]"/>
                 <filter name="previous_period" string="Previous Grading Period" domain="[('period_id.is_previous', '=', True)]"/>
                 <separator/>
                 <filter name="unscored" string="Not Fully Scored" domain="[('is_unscored', '=', True)]"/>
+                <filter name="with_files" string="With Files" domain="[('attachment_ids', '!=', False)]"/>
                 <separator/>
                 <filter name="today" string="Today" domain="[('date', '=', context_today().strftime('%Y-%m-%d'))]"/>
                 <filter name="this_week" string="This Week"

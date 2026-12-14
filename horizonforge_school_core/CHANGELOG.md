@@ -1,8 +1,8 @@
 # School addons changelog
 
 One version covers all the school addons (`horizonforge_school_core`,
-`_gradebook`, `_attendance`, `_documents`): every release sets the same
-version in all four manifests, as `19.0.MAJOR.MINOR.PATCH`, even when a module
+`_gradebook`, `_attendance`, `_documents`, `_planner`): every release sets
+the same version in all their manifests, as `19.0.MAJOR.MINOR.PATCH`, even when a module
 has no changes. The version is shown at the foot of the School sidebar.
 
 - **MINOR**: new screens, settings or records (needs a module upgrade).
@@ -11,7 +11,110 @@ has no changes. The version is shown at the foot of the School sidebar.
 
 Each release is tagged in git as `school-<version>`, for example `school-0.7.0`.
 
-## Unreleased
+## 0.8.0 (2026-11-23)
+
+- **Staff.** Configuration, Staff lets the principal add school logins
+  (Teacher, Office or Principal, with a password), change their level or
+  password, and archive someone who left, without Odoo's user settings:
+  logins get school access only, and system administrators' accounts stay
+  out of reach.
+
+- **Principal.** The school's top access level, Administrator, is now
+  Principal: everything school (students, patrons, classes, grading weights
+  and scales, locked grades), exporting data, and a School Settings screen
+  (Configuration) with every school setting, without Odoo's own settings
+  (users, apps, email), which stay with the system administrator.
+
+- **Lesson (L).** The shipped score category Lesson/Homework (HW) is now
+  Lesson (L); an upgrade renames it once, unless the school renamed it.
+- **My Courses.** Pacing Guides and Assignment Schedules open on the
+  teacher's own courses.
+
+- **New addon: School Planner** (`horizonforge_school_planner`). A pacing
+  guide per course, set up in a few numbers (how many lessons, chapters with
+  a test and review day after each, finish by a date or the end of a period
+  or the year, one a day or spread out, the days it meets; what won't fit
+  is shown, never doubled up by itself) and built into
+  its items (with notes and files; items added by hand stay when it is built
+  again), imported and exported as CSV or as a zip with the files. The
+  guides' order is each teacher's order of classes in the day. Each class's plan lays it over its days
+  (the course's meeting weekdays, without days off and calendar entries
+  marked No lessons for it): taught items keep their day, the rest follow
+  on, and a date set by hand holds. An item is taught once its gradebook
+  column has scores or its day has passed; nothing to mark done. Progress
+  (Lesson 62 of 170, 3 behind) shows on the classes and in the gradebook.
+  The planner shows whole days (no hours) and has the Weekly Plan button.
+  The gradebook's next column (Tab, +, a key) is the guide's next item, and
+  Fill ahead makes this week's columns from the plan (or, without a guide,
+  the period's from the schedule, as Generate did). A weekly plan prints a
+  page per teacher and week, with the guide's notes and day notes.
+  Planning lives in the Planner menu, grading in the Gradebook: Assignment
+  Schedules and Fill Ahead (formerly Generate Assignments; it now fills
+  from a guide too) move to Planner when the planner is installed.
+
+- **Add assignments as you go.** In the gradebook, Tab past the last column
+  (once it has a score) adds the next assignment on the next school day,
+  named after the last of its kind (Lesson 13), as in Candle. A score
+  category's shortcut key (`/` lesson, `-` test) makes the column you're on
+  that category; the keys show in the top bar. A preference turns Tab's
+  new column off. A + column at the end adds the next assignment, and an
+  empty grading period starts with a key (`/`, `-`, Tab, Enter or a score),
+  numbering on from the period before: no schedule needed.
+- **Notes and files on assignments.** An assignment holds notes and files
+  (the quiz to print); the column header marks them, and Assignments, With
+  Files lists them.
+
+- **Student vs class average graph.** Under the gradebook grid, a graph of
+  the selected student's score on each assignment beside the class average,
+  with the values on hover; it follows the selected row and updates as you
+  type. A new Class Performance report prints the same graph for every
+  student, one page per class, for one or several grade levels and subjects.
+
+- **Letter grades per assignment.** An assignment can be entered as letters
+  (an essay graded A-): each letter counts as the grading scale's value for
+  it, by default the middle of its range and 5 below the top for the lowest
+  letter (F counts 65), editable per scale line. The student's own scale
+  applies, so the lower grades' scale gives its own values.
+- **Letter courses in the gradebook.** Courses graded by letters (PE) now use
+  the grid like any other, typed as letters by default; their period and year
+  grades show and print as a letter only, averaged from the scores. The
+  period letter typed once per grading period is gone (existing ones are not
+  carried over).
+- **n for a note.** In the gradebook, `n` (not `c`) adds a note to a score,
+  as in the attendance grid; double-click still works.
+- **Report card comments in the grid.** A Comments column (or `r` on a
+  student) writes the report card comment. Letter Grades & Comments is now
+  Report Card Comments, comments only.
+- **Cells show percents.** Points and number-wrong scores show the percent
+  (what was typed is in the tooltip and on F2); letters show their percent
+  beside them; a Letters switch (and preference) adds the letter beside every
+  score. A ⚠ beside a student flags a missing score in the period.
+
+- **Teachers keep the calendar.** Every teacher sees School, Calendar and can
+  add, change or remove entries (a snow day, a field trip). An entry shown
+  only can be for everyone or only for some grade levels, homerooms or
+  teachers; the calendar opens on the entries for you (For Me filter), and
+  the printed calendar names who an entry is for. Days without school stay
+  for everyone.
+- **School days sets the last day.** A school year can have a number of
+  school days (180) and planned snow days (5): the end date then follows from
+  the start date, the weekends and the days off. Marking a day off as a snow
+  day uses up a planned one; only once they run out does the last day move
+  later. The last grading period moves with it. New Year Setup copies both
+  numbers but not last year's snow days.
+- **Homeroom teachers keep their students' grades.** A homeroom teacher
+  enters and changes the grades of their homeroom's students in every class
+  they take, beside the class's own teacher (science, music): those classes
+  are in their gradebook and under My Classes, showing only their own
+  students, and the report card they print has every subject.
+- **My Preferences.** School, My Preferences (and the School part of Odoo's
+  own Preferences dialog): student name order and where Enter moves in the
+  gradebook. School settings, Teacher Preferences, set the defaults for new
+  users.
+- **Other grading period warning.** The gradebook shows a banner when the
+  grading period on screen isn't the current one, with a button back to it.
+- **Duplicate a course.** Duplicating a course (Math 2 into Math 3) copies its
+  grade levels, teacher and assignment schedules; the code is left empty.
 
 - **Attendance notes by double-click.** Double-clicking a recorded absence or
   tardy in the attendance grid opens its note, like the N key.

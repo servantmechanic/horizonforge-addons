@@ -23,20 +23,38 @@
                     <t t-if="state.canEdit">
                         <button class="btn btn-primary o_gradebook_new" t-on-click="() => this.openAssignment(false)"
                                 title="Ctrl+Shift+A">New assignment</button>
-                        <button t-if="state.hasSchedule" class="btn btn-secondary o_gradebook_generate"
-                                t-on-click="generateAssignments"
-                                title="Create this grading period's assignments from the course's schedule">
-                            Generate from schedule
+                        <button t-if="state.fillHint" class="btn btn-secondary o_gradebook_generate"
+                                t-on-click="generateAssignments" t-att-title="state.fillHint">
+                            Fill ahead
                         </button>
                     </t>
                     <span t-if="state.locked" class="badge text-bg-warning">
                         <i class="fa fa-lock me-1"/>Locked
                     </span>
                     <span t-elif="!state.canEdit" class="badge text-bg-secondary">Read only</span>
+                    <span t-if="state.statusNote" class="o_gradebook_status_note small text-muted" t-esc="state.statusNote"/>
+                    <div t-if="shortcutCategories.length" class="o_gradebook_legend d-flex align-items-center gap-2 small text-muted"
+                         title="Press a key on a column to make it that category">
+                        <t t-foreach="shortcutCategories" t-as="category" t-key="category.id">
+                            <span class="text-nowrap">
+                                <span class="o_gradebook_category me-1" t-att-style="'margin-left:0;background-color:' + (category.color || '#868e96')"
+                                      t-esc="category.code"/>
+                                <t t-esc="category.name"/> <kbd class="ms-1" t-esc="category.shortcut"/>
+                            </span>
+                        </t>
+                    </div>
                     <div class="ms-auto d-flex align-items-center gap-3">
                         <button t-if="state.categoryColumns.length" class="btn btn-link p-0 o_gradebook_categories"
                                 t-on-click="toggleCategories" title="Show or hide the category averages">
                             <i t-attf-class="fa me-1 {{ state.showCategories ? 'fa-toggle-on' : 'fa-toggle-off' }}"/>Category averages
+                        </button>
+                        <button class="btn btn-link p-0 o_gradebook_comments_toggle" t-on-click="toggleComments"
+                                title="Show or hide the report card comments (R on a student)">
+                            <i t-attf-class="fa me-1 {{ state.showComments ? 'fa-toggle-on' : 'fa-toggle-off' }}"/>Comments
+                        </button>
+                        <button class="btn btn-link p-0 o_gradebook_letters_toggle" t-on-click="toggleCellLetters"
+                                title="Show the letter beside every score">
+                            <i t-attf-class="fa me-1 {{ state.cellLetters ? 'fa-toggle-on' : 'fa-toggle-off' }}"/>Letters
                         </button>
                         <button class="btn btn-link p-0 o_gradebook_name_order" t-on-click="toggleNameOrder"
                                 title="Sort students by last name or by first name">
@@ -64,10 +82,21 @@
                 </t>
             </div>
 
+            <div t-if="otherPeriodWarning" class="o_gradebook_period_warning alert alert-warning rounded-0 border-0 border-bottom mb-0 px-3 py-1 d-flex align-items-center gap-2"
+                 role="status">
+                <i class="fa fa-exclamation-triangle"/>
+                <span>
+                    This is <strong t-esc="otherPeriodWarning.shown"/>.
+                    The current grading period is <t t-esc="otherPeriodWarning.current.name"/>.
+                </span>
+                <button class="btn btn-link btn-sm p-0" t-on-click="() => this.goToPeriod(otherPeriodWarning.current.id)">
+                    Go to <t t-esc="otherPeriodWarning.current.name"/>
+                </button>
+            </div>
             <div t-if="!state.sections.length" class="o_gradebook_empty m-auto text-center text-muted p-4">
                 <h3>No classes yet</h3>
                 <p>The gradebook shows the classes you teach in the current school year.<br/>
-                   Ask a school administrator to set you as the teacher of your classes.</p>
+                   Ask the principal to set you as the teacher of your classes.</p>
             </div>
             <div t-elif="!state.periods.length" class="o_gradebook_empty m-auto text-center text-muted p-4">
                 <h3>No grading periods</h3>
@@ -85,7 +114,7 @@
                                 <t t-esc="state.students.length"/> students
                             </th>
                             <th class="o_gradebook_grade o_gradebook_grade_head"
-                                title="Period grade. Below: the class average">
+                                t-att-title="state.letterOnly ? 'Period grade, shown as a letter for this course. Below: the class average' : 'Period grade. Below: the class average'">
                                 <div class="o_gradebook_assignment_name">Grade</div>
                                 <div class="o_gradebook_assignment_meta">Class avg</div>
                                 <div class="o_gradebook_class_average" t-esc="state.classAverage or '-'"/>
@@ -98,6 +127,11 @@
                                     <div class="o_gradebook_assignment_meta">avg</div>
                                 </th>
                             </t>
+                            <th t-if="state.showComments" class="o_gradebook_comment o_gradebook_grade_head"
+                                t-att-style="commentStyle" title="Report card comment for this grading period">
+                                <div class="o_gradebook_assignment_name">Comment</div>
+                                <div class="o_gradebook_assignment_meta">report card</div>
+                            </th>
                             <t t-foreach="state.assignments" t-as="assignment" t-key="assignment.id">
                                 <th class="o_gradebook_assignment"
                                     t-att-class="{ o_selected_col: assignment_index === state.col, o_today: assignment.date === state.today }"
@@ -112,14 +146,25 @@
                                               t-att-title="state.categories[assignment.category_id]?.name"
                                               t-esc="state.categories[assignment.category_id]?.code"/>
                                     </div>
-                                    <div class="o_gradebook_assignment_mode" t-esc="headerInfo(assignment)"/>
+                                    <div class="o_gradebook_assignment_mode">
+                                        <t t-esc="headerInfo(assignment)"/>
+                                        <i t-if="assignment.note" class="fa fa-sticky-note-o ms-1" t-att-title="assignment.note"/>
+                                        <i t-if="assignment.attachment_count" class="fa fa-paperclip ms-1"
+                                           t-att-title="assignment.attachment_count === 1 ? '1 file' : assignment.attachment_count + ' files'"/>
+                                    </div>
                                 </th>
                             </t>
+                            <th t-if="state.canEdit" class="o_gradebook_add"
+                                title="Add the next assignment (or Tab past the last column)"
+                                t-on-click.stop="() => this.addAssignment({ after: lastAssignment })">
+                                <i class="fa fa-plus"/>
+                            </th>
                             <th class="o_gradebook_filler">
                                 <t t-if="!state.assignments.length">
                                     No assignments in this grading period yet.
                                     <t t-if="state.canEdit">
-                                        Press Ctrl+Shift+A to add one<t t-if="state.hasSchedule">, or use Generate from schedule</t>.
+                                        <br/>Click + or press Tab to start<t t-if="shortcutCategories.length"> (<t t-foreach="shortcutCategories" t-as="c" t-key="c.id"><kbd t-esc="c.shortcut"/> <t t-esc="c.name"/><t t-if="!c_last">, </t></t>)</t>,
+                                        Ctrl+Shift+A for the details<t t-if="state.fillHint">, or Fill ahead</t>.
                                     </t>
                                 </t>
                             </th>
@@ -128,32 +173,64 @@
                     <tbody>
                         <t t-foreach="state.students" t-as="student" t-key="student.id">
                             <tr t-att-class="{ o_selected_row: student_index === state.row }">
-                                <th class="o_gradebook_student" t-esc="student.name"/>
+                                <t t-set="missing" t-value="missingCount(student)"/>
+                                <th class="o_gradebook_student">
+                                    <span t-esc="student.name"/>
+                                    <i t-if="missing" class="fa fa-exclamation-triangle o_gradebook_missing ms-1"
+                                       t-att-title="missing === 1 ? '1 missing score this period' : missing + ' missing scores this period'"/>
+                                </th>
                                 <t t-set="grade" t-value="state.grades[student.id]"/>
                                 <td class="o_gradebook_grade" t-att-data-student="student.id" t-att-title="gradeTitle(student)">
-                                    <span class="o_gradebook_grade_value" t-esc="grade ? grade.grade : ''"/>
-                                    <span class="o_gradebook_letter" t-esc="grade ? grade.letter : ''"/>
+                                    <t t-if="state.letterOnly">
+                                        <span class="o_gradebook_grade_value" t-esc="grade ? grade.letter : ''"/>
+                                    </t>
+                                    <t t-else="">
+                                        <span class="o_gradebook_grade_value" t-esc="grade ? grade.grade : ''"/>
+                                        <span class="o_gradebook_letter" t-esc="grade ? grade.letter : ''"/>
+                                    </t>
                                 </td>
                                 <t t-foreach="shownCategories" t-as="category" t-key="category.id">
                                     <td class="o_gradebook_category_average" t-att-style="categoryStyle(category_index)"
                                         t-esc="grade ? (grade.categories[category.id] || '') : ''"/>
                                 </t>
+                                <td t-if="state.showComments" class="o_gradebook_comment" t-att-style="commentStyle"
+                                    t-att-title="state.comments[student.id] or (state.canEdit ? 'Click to write the report card comment' : '')"
+                                    t-on-click.stop="() => this.editReportComment(student)"
+                                    t-esc="state.comments[student.id] or ''"/>
                                 <t t-foreach="state.assignments" t-as="assignment" t-key="assignment.id">
                                     <t t-set="cell" t-value="getCell(assignment, student)"/>
                                     <td t-att-class="cellClass(assignment, student, student_index, assignment_index)"
                                         t-att-data-row="student_index" t-att-data-col="assignment_index"
-                                        t-att-title="cellTitle(cell)">
+                                        t-att-title="cellTitle(cell, assignment)">
                                         <input t-if="state.editing and student_index === state.row and assignment_index === state.col"
                                                t-ref="editor" type="text" class="o_gradebook_editor" autocomplete="off"
                                                t-on-blur="onEditorBlur"/>
-                                        <t t-else="" t-esc="cellText(cell)"/>
+                                        <t t-else="">
+                                            <t t-esc="cellText(cell, assignment)"/>
+                                            <t t-set="sup" t-value="cellSup(cell, assignment, student)"/>
+                                            <sup t-if="sup" class="o_gradebook_sup" t-esc="sup"/>
+                                        </t>
                                     </td>
                                 </t>
+                                <td t-if="state.canEdit" class="o_gradebook_add"/>
                                 <td class="o_gradebook_filler"/>
                             </tr>
                         </t>
                     </tbody>
                 </table>
+            </div>
+            <div t-if="state.students.length and state.assignments.length and state.periods.length"
+                 class="o_gradebook_chart_panel border-top bg-view px-3 py-2">
+                <button class="btn btn-link btn-sm p-0 o_gradebook_chart_toggle" t-on-click="toggleChart">
+                    <i t-attf-class="fa me-1 {{ state.showChart ? 'fa-chevron-down' : 'fa-chevron-right' }}"/>
+                    <t t-if="state.showChart">Hide graph</t><t t-else="">Show graph</t>
+                </button>
+                <div t-if="state.showChart and !chartAverages.some((v) => v !== null)" class="text-muted small py-2">
+                    The graph of each student beside the class average shows once scores are entered.
+                </div>
+                <GradebookChart t-elif="state.showChart and activeStudent"
+                                assignments="state.assignments" averages="chartAverages" points="chartPoints"
+                                studentName="activeStudent.name"/>
             </div>
         </div>
     </t>
