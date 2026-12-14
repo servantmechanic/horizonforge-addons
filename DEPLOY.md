@@ -17,8 +17,9 @@ this server. They are in the repository, so they show in Apps; leave them uninst
 |---|---|
 | Odoo 19 Community source | `/opt/odoo/odoo` |
 | Python venv | `/opt/odoo/venv` |
-| Config | `/etc/odoo/odoo.conf` |
-| Service | `odoo.service` |
+| Config | `/etc/odoo/odoo.conf` (`data_dir = /opt/odoo/data`) |
+| Service | `odoo.service` (logs to the journal: `journalctl -u odoo`) |
+| Database | `horizonforge` |
 | This repository (branch `main`) | `/opt/odoo/horizonforge-addons` |
 | OCA repositories (branch `19.0`) | `/opt/odoo/oca/<repo>` |
 
@@ -90,7 +91,8 @@ In the web interface, as the administrator:
 Then from the shell, with the service stopped:
 
 ```bash
-DB=<database name>
+DB=horizonforge
+cd /opt/odoo
 sudo systemctl stop odoo
 sudo -u odoo /opt/odoo/venv/bin/python /opt/odoo/odoo/odoo-bin -c /etc/odoo/odoo.conf \
     -d $DB -i horizonforge_ce_custom,horizonforge_accounting,horizonforge_project_custom \
@@ -116,11 +118,13 @@ After installing, in the web interface:
 Back up first, then pull and upgrade with the service stopped:
 
 ```bash
-DB=<database name>
+DB=horizonforge
 STAMP=$(date +%F-%H%M)
-sudo -u odoo pg_dump -Fc $DB -f /opt/odoo/backup-$DB-$STAMP.dump
-sudo -u odoo tar czf /opt/odoo/backup-$DB-$STAMP-filestore.tgz \
-    -C /opt/odoo/.local/share/Odoo/filestore $DB
+cd /opt/odoo
+sudo -u odoo mkdir -p /opt/odoo/backups
+sudo -u odoo pg_dump -Fc $DB -f /opt/odoo/backups/$DB-$STAMP.dump
+sudo -u odoo tar czf /opt/odoo/backups/$DB-$STAMP-filestore.tgz \
+    -C /opt/odoo/data/filestore $DB
 
 sudo -u odoo git -C /opt/odoo/horizonforge-addons pull --ff-only
 for repo in /opt/odoo/oca/*/; do sudo -u odoo git -C "$repo" pull --ff-only; done
@@ -144,5 +148,7 @@ Read the upgrade output for `ERROR` or `CRITICAL` lines before starting the serv
 roll back, restore the database and filestore from the backup, and
 `git -C <repo> reset --hard <previous commit>` each repository that moved.
 
-`data_dir` above is `/opt/odoo/.local/share/Odoo`; change the filestore path if
-`/etc/odoo/odoo.conf` sets another.
+The filestore path matches `data_dir = /opt/odoo/data` in `/etc/odoo/odoo.conf`. Run the
+commands from a folder the `odoo` user can read (hence `cd /opt/odoo`); otherwise Odoo
+logs harmless "Permission denied: 'html4css1.css'" warnings while rendering module
+descriptions.
