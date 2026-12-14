@@ -1,6 +1,5 @@
 from odoo import models
 from odoo.exceptions import UserError
-from odoo.tools.misc import format_datetime
 
 
 class AccountJournal(models.Model):
@@ -33,13 +32,6 @@ class AccountJournal(models.Model):
         ))
         for journal in self:
             dashboard_data[journal.id]["hf_checks_to_print"] = counts.get(journal, 0)
-        for journal in self.filtered("online_bank_statement_provider_id"):
-            provider = journal.online_bank_statement_provider_id.sudo()
-            dashboard_data[journal.id]["hf_feed"] = {
-                "last_sync": provider.last_successful_run
-                and format_datetime(self.env, provider.last_successful_run, dt_format="short"),
-                "error": provider.hf_last_error or False,
-            }
 
     def action_hf_print_checks(self):
         """Print every check waiting in this journal's queue, in one batch."""
@@ -63,8 +55,3 @@ class AccountJournal(models.Model):
             "domain": self._hf_checks_to_print_domain(),
             "context": {"create": False, "hf_checks_to_print": True},
         }
-
-    def action_hf_sync_feed(self):
-        self.ensure_one()
-        self.online_bank_statement_provider_id.action_hf_sync_now()
-        return {"type": "ir.actions.client", "tag": "soft_reload"}

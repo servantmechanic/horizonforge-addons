@@ -15,9 +15,9 @@ Custom Odoo 19 **Community** addons. This folder is on Odoo's `addons_path`.
   `bank-statement-import`. Used by `horizonforge_accounting`. `account_usability`
   needs `openupgradelib` in the venv. `oca/timesheet` is cloned but only added
   to `addons_path` for timer test runs.
-- `oca/bank-statement-import` is checked out on branch
-  `19.0-mig-account_statement_import_online_plaid`: our 19.0 port of the Plaid
-  connector (needs `plaid-python`), to be offered upstream. Don't reset it to 19.0.
+- All OCA repos track plain OCA 19.0. Depend only on modules merged there, never on
+  migration branches or open PRs: production clones the official 19.0 branches
+  (see `DEPLOY.md`).
 - Odoo Enterprise is **not** available. Never depend on Enterprise modules
   (`account_accountant`, `account_reports`, etc.).
 
@@ -64,6 +64,20 @@ venv/bin/python odoo/odoo-bin -c odoo.conf -d test_<module> -i <module> \
 - Manifest version format is `19.0.MAJOR.MINOR.PATCH`.
 - Every new model gets a line in `security/ir.model.access.csv` and tests in `tests/`.
 - Match the existing style: double quotes, `fields.X(string=..., help=...)` on separate lines.
+
+## Production safety
+
+Production server setup and updates are in `DEPLOY.md`. `horizonforge_ce_custom`,
+`horizonforge_accounting`, `horizonforge_project_custom` and
+`horizonforge_job_accounting` run in production, whatever their status above says.
+
+- Once a module is deployed to production, any change that renames or removes fields
+  or models needs a migration script under `migrations/<version>/`
+  (`pre-migration.py` / `post-migration.py`), so existing data is carried over.
+- Bump the manifest version with every change to a deployed module, or `-u` won't run
+  its migration scripts. Renamed or removed fields or models need at least a MINOR bump.
+- Adding a dependency means adding its repo to `DEPLOY.md`, and it must be merged in
+  OCA 19.0.
 
 ## Workflow
 

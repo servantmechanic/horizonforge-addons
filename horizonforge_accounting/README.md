@@ -1,9 +1,9 @@
 # HorizonForge Accounting
 
 Small-business books on Odoo 19 Community. `horizonforge_accounting` installs the OCA
-accounting set (reports, reconciliation, bank feeds) and adds contractor starter accounts,
-journals, reconcile models, statement import maps and a fiscal year, plus feed status on the
-dashboard, financial statements and a QuickBooks migration wizard. See `PLAN.md` for the
+accounting set (reports, reconciliation, statement import) and adds contractor starter
+accounts, journals, reconcile models, statement import maps and a fiscal year, plus
+financial statements, check printing and a QuickBooks migration wizard. See `PLAN.md` for the
 roadmap. Job profitability is in the bridge module `horizonforge_job_accounting`.
 
 ## Requirements
@@ -12,11 +12,8 @@ roadmap. Job profitability is in the bridge module `horizonforge_job_accounting`
 - OCA repos at branch 19.0 on the addons path: `server-ux`, `reporting-engine`,
   `account-financial-tools`, `account-financial-reporting`, `mis-builder`,
   `account-reconcile`, `bank-statement-import`
-- The Plaid connector `account_statement_import_online_plaid`, ported to 19.0 on branch
-  `19.0-mig-account_statement_import_online_plaid` of `~/odoo-dev/oca/bank-statement-import`
-  until it is merged upstream. Deploy that branch, not OCA's 19.0, on servers
-- Python packages `openupgradelib` (for `account_usability`), `plaid-python`, `xlrd` and
-  `xlsxwriter`
+- Python packages: see `DEPLOY.md` at the repository root, which also lists the exact
+  repos and server setup
 
 ## Install and upgrade
 
@@ -55,34 +52,14 @@ numbers, in Accounting > Configuration > Journals.
   so renamed accounts stay renamed. A deleted starter account comes back if setup runs again
   (a chart reload), so archive accounts instead of deleting them.
 - **Credit cards are bank journals, not core's Credit Card type.** OCA's statement file
-  import and online feeds only accept `bank` journals. The Card journal's default account is
+  import only accepts `bank` journals. The Card journal's default account is
   the credit card liability, so its balance shows what is owed. Add a journal and liability
   account for each further card.
 - Lock dates use core's fields plus OCA's `account_lock_date_update` wizard.
 - Upgrades don't rerun setup. A version that adds setup items runs just those in a migration
   script, as `migrations/19.0.0.2.0` does for the reconcile models.
 
-## Bank and card feeds
-
-### Plaid
-
-1. Open the journal (Accounting > Configuration > Journals), set **Bank Feeds** to Online
-   and the provider to Plaid.com, and save. The provider list is under Accounting >
-   Configuration > Accounting > Online Bank Statement Providers.
-2. On the provider, enter the Plaid **Client ID** and **Secret** and pick Sandbox or
-   Production. Sandbox logins are `user_good` / `pass_good`.
-3. Click **Link with Plaid**, log in to the bank, and choose the account for this journal.
-4. Use **Pull Online Bank Statement** for history. After that, the scheduled pull runs
-   hourly by default.
-
-For a second account at the same bank (a card next to checking), set **Use Plaid Login Of**
-on its provider instead of entering keys, then **Choose Account**. Plaid bills per login.
-**Reconnect Bank** repairs an expired login, and **Unlink from Plaid** removes the login at
-Plaid. The access token is readable by administrators only.
-
-What the port changes from OCA's 18.0 version is listed in its `readme/HISTORY.md`. The main
-fixes: only the chosen account is imported, pending transactions are skipped, dates stay
-as the bank's, and a pull makes one Plaid call instead of one per day.
+## Bank and card statements
 
 ### CSV downloads
 
@@ -100,20 +77,7 @@ Download from the day after the last import.
 
 Accounting > Accounting > Reconcile (`account_reconcile_oca`) matches statement lines to
 invoices, bills and payments, or books them to an account with a reconcile model. The
-**Analytic** column on a counterpart line charges an expense from the feed to a job.
-
-## Dashboard
-
-Accounting's own dashboard (Accounting > Dashboard) already shows each bank and card
-journal's balance, items to reconcile, bills to pay and invoices owed. This module adds,
-on journals with a bank feed:
-
-- **Synced** with the time of the last successful pull, or **Last sync failed** in red,
-  linking to the provider. The provider form shows the error.
-- A **Sync** button that pulls from the last successful pull up to now, showing any error.
-
-A failed scheduled pull stores its error in `online.bank.statement.provider.hf_last_error`,
-and the next pull that works clears it.
+**Analytic** column on a counterpart line charges an expense from the statement to a job.
 
 ## Financial statements
 
@@ -290,16 +254,7 @@ dropdb test_horizonforge_accounting
 |---|---|
 | `tests/test_setup.py` | Starter accounts, journals, fiscal year, re-running, edits surviving a re-run |
 | `tests/test_statement_import.py` | Every statement map against a sample file, and the owner reconcile models |
-| `tests/test_feed_dashboard.py` | Feed status on the dashboard, Sync, failed and recovered scheduled pulls |
 | `tests/test_financial_reports.py` | P&L and Balance Sheet amounts, balance check, rules at totals, compact PDF |
 | `tests/test_check_printing.py` | Default layout, check and stub contents, VOID pages, margins, Pay and Print, Pay Print Later, the queue and batch printing, In Payment until cleared, handwritten checks |
 | `tests/test_ui.py` | In a browser: each statement renders, and the OCA report wizards and MIS list open |
 | `tests/test_qb_import.py` | Parsing QBO exports, mapping, tie-out, open items, bank journals, history, mismatches |
-
-The Plaid connector has its own tests (all Plaid calls mocked):
-
-```bash
-venv/bin/python odoo/odoo-bin -c odoo.conf -d test_plaid -i account_statement_import_online_plaid \
-    --test-tags /account_statement_import_online_plaid --stop-after-init --http-port 8079
-dropdb test_plaid
-```

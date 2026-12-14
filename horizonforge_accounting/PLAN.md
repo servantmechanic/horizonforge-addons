@@ -3,7 +3,7 @@
 ## Goal
 
 Full small-business books on Odoo 19 Community: invoices and bills, bank and
-credit card feeds, reconciliation, standard financial statements and job
+credit card statement import, reconciliation, standard financial statements and job
 profitability for contractors using `horizonforge_project_custom`. Built from
 CE Accounting plus OCA modules, with small custom modules for the gaps.
 
@@ -18,8 +18,8 @@ compact spreadsheet-style reports), reimplemented on `account.move`.
 |---|---|
 | Ledger | Odoo's `account.move`, so invoices, bills, timesheets, MIS Builder and OCA reconciliation share one set of books |
 | Accounting basis | Accrual only (standard Odoo). No cash-basis layer |
-| Bank and card feeds | Plaid, by porting OCA `account_statement_import_online_plaid` to 19.0. CSV/XLSX file import as the fallback |
-| Credit cards | A bank-type journal on a credit card liability account (not core's `credit` type, which OCA import and feeds reject). Card payments are internal transfers |
+| Bank and card statements | CSV/XLSX file import with maps for common banks. Plaid was dropped (Dec 2026): its 19.0 port is not merged in OCA, and production uses merged OCA 19.0 only. No online feed for now |
+| Credit cards | A bank-type journal on a credit card liability account (not core's `credit` type, which OCA import rejects). Card payments are internal transfers |
 | Reports | MIS Builder (P&L, balance sheet, budget, cash flow) and `account_financial_report` (GL, trial balance, aging) |
 | Job profitability | A separate bridge module, `horizonforge_job_accounting`, so the jobs module needs no MIS dependency |
 | Migration | QuickBooks Online exports: chart, contacts, opening trial balance, open A/R and A/P, optional monthly history |
@@ -40,13 +40,12 @@ compact spreadsheet-style reports), reimplemented on `account.move`.
 | Customer statements | `partner_statement` | account-financial-reporting |
 | Reconciliation | `account_reconcile_oca` | account-reconcile |
 | In Payment until cleared | `account_in_payment` | account-reconcile |
-| Feed framework | `account_statement_import_online` | bank-statement-import |
 | CSV/XLSX statements | `account_statement_import_sheet_file_xlsx`, `account_statement_import_file_reconcile_oca` | bank-statement-import |
 
 These also pull in `date_range` (server-ux), `report_xlsx` and `report_xlsx_helper`
 (reporting-engine), `account_statement_base`, `account_statement_import_base` and
-`account_statement_import_file`. Python: `openupgradelib`, `xlrd`, `xlsxwriter`.
-Plaid adds `plaid-python`.
+`account_statement_import_file`. Python packages and server setup: `DEPLOY.md` at the
+repository root.
 
 ## Milestones
 
@@ -63,30 +62,24 @@ Plaid adds `plaid-python`.
   operating expenses; Depreciation. Codes are padded to the chart's length, and taken
   codes are skipped
 - Journals: Savings, Credit Card (a bank journal on the card liability, because OCA import
-  and feeds reject core's `credit` type), Petty Cash. The chart's bank journal is checking
+  rejects core's `credit` type), Petty Cash. The chart's bank journal is checking
 - Current fiscal year (`account_fiscal_year`). Lock dates: core plus `account_lock_date_update`
 - Runs on install and whenever a company loads a chart. Re-running adds only what's missing
 - Installed on `dev19`
 
-### M2: Bank and card feeds (sandbox check pending)
-- `account_statement_import_online_plaid` ported to 19.0 on branch
-  `19.0-mig-account_statement_import_online_plaid` of `~/odoo-dev/oca/bank-statement-import`,
-  to offer upstream. Fixes over 18.0: imports only the chosen account (a login can hold
-  several), skips pending transactions, keeps bank dates, one Plaid call per pull, shared
-  logins, reconnect (update mode) and unlink, admin-only access token, Link from Plaid's CDN.
-  27 mocked tests
-- To do: a Plaid sandbox pull into a test journal from the browser
+### M2: Bank and card statements ✅
 - CSV maps: Chase card and checking, Amex, Discover, Capital One, Citi, Wells Fargo, generic
 - Reconcile models: Owner Draw and Owner Contribution (charts already have Internal
-  Transfers and Bank Fees). The OCA reconcile screen's Analytic column charges feed
+  Transfers and Bank Fees). The OCA reconcile screen's Analytic column charges statement
   expenses to a job
+- Plaid feeds were built (a 19.0 port of `account_statement_import_online_plaid`) and then
+  removed in 0.8.0, with the dashboard's feed status and Sync button: the port isn't merged
+  in OCA 19.0, and production runs merged OCA only. Revisit if it is merged upstream
 
-### M3: Dashboard ✅
+### M3: Dashboard
 - Core's Accounting dashboard already has journal balances, items to reconcile, bills to
-  pay and invoices owed, so it is extended rather than replaced
-- Bank cards with a feed: last sync time or "Last sync failed", and a Sync button
-- Plaid: scheduled pulls look back 14 days (configurable), because banks post many
-  transactions days after their date
+  pay and invoices owed, so it is extended rather than replaced. The feed status and Sync
+  button went with Plaid; the check queue (M7) remains
 
 ### M4: Financial reports ✅
 - MIS templates from account types: Profit and Loss (month, YTD, last YTD), Profit and Loss
@@ -132,7 +125,7 @@ Plaid adds `plaid-python`.
 - To do: a test print on real stock to confirm the positions
 
 ### Later
-- OFX/QFX importer (missing in OCA 19.0)
+- OFX/QFX import: `account_statement_import_ofx` is now in OCA 19.0; consider adding it
 - Statement of cash flows (indirect method) as an MIS template
 - Report the MIS widget bug upstream (OCA/mis-builder 19.0: the widget reads `props.value`, gone since Odoo 17)
 - 1099-NEC vendor flag and report
