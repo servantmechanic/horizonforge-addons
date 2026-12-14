@@ -79,6 +79,33 @@ Accounting > Accounting > Reconcile (`account_reconcile_oca`) matches statement 
 invoices, bills and payments, or books them to an account with a reconcile model. The
 **Analytic** column on a counterpart line charges an expense from the statement to a job.
 
+### Reconciling to the paper statement
+
+For a bank or card without a statement import, reconcile the way QuickBooks does: tick off
+what's on the statement. Click **Reconcile** on the account's dashboard card, or go to
+Accounting > Accounting > Bank and Cash > Bank Reconciliations.
+
+1. Enter the statement date and ending balance (for a card, the amount owed), attach the
+   statement PDF if you like, and save. The list loads every uncleared item up to that
+   date: checks and deposits still In Payment, and entries posted straight to the account.
+2. Tick each item that's on the statement (or **Clear All** and untick the rest). The
+   summary shows beginning balance, cleared deposits and payments, and the **Difference**.
+3. **Finish** when the difference is zero. Each ticked payment becomes a bank statement
+   line, dated on the statement date and matched with the payment, so it and its bills
+   move from In Payment to Paid. Ticked direct entries are marked cleared. Unticked items
+   wait for the next statement.
+
+The beginning balance is the last reconciliation's ending balance (zero for the first, so
+the first one ticks off everything since the books began, the opening balance included).
+One reconciliation per account can be in progress; **Refresh** loads anything posted
+since it started. Entries cleared in a finished reconciliation can't be reset to draft.
+**Reopen** (the most recent one only) unmatches its payments and removes its statement
+lines.
+
+Use one method per account: on an account with imported statements, match the imported
+lines in Reconcile instead, or a payment and its imported line would both show here.
+Foreign-currency accounts aren't supported.
+
 ## Financial statements
 
 Accounting > Reporting > Statement Reports:
@@ -253,6 +280,7 @@ dropdb test_horizonforge_accounting
 | File | Covers |
 |---|---|
 | `tests/test_setup.py` | Starter accounts, journals, fiscal year, re-running, edits surviving a re-run |
+| `tests/test_bank_reconciliation.py` | Tick-off reconciliation: payments matched and Paid, carry-over, difference, reopen, locks, refresh, cards, dashboard |
 | `tests/test_statement_import.py` | Every statement map against a sample file, and the owner reconcile models |
 | `tests/test_financial_reports.py` | P&L and Balance Sheet amounts, balance check, rules at totals, compact PDF |
 | `tests/test_check_printing.py` | Default layout, check and stub contents, VOID pages, margins, Pay and Print, Pay Print Later, the queue and batch printing, In Payment until cleared, handwritten checks |

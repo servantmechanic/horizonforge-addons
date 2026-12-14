@@ -3,3 +3,5 @@ access_hf_qb_import_manager,hf.qb.import manager,model_hf_qb_import,account.grou
 access_hf_qb_import_account_manager,hf.qb.import.account manager,model_hf_qb_import_account,account.group_account_manager,1,1,1,1
 access_hf_check_handwritten_user,hf.check.handwritten user,model_hf_check_handwritten,account.group_account_user,1,1,1,1
 access_hf_check_handwritten_line_user,hf.check.handwritten.line user,model_hf_check_handwritten_line,account.group_account_user,1,1,1,1
+access_hf_bank_reconciliation_user,hf.bank.reconciliation user,model_hf_bank_reconciliation,account.group_account_user,1,1,1,1
+access_hf_bank_reconciliation_readonly,hf.bank.reconciliation readonly,model_hf_bank_reconciliation,account.group_account_readonly,1,0,0,0

@@ -1,6 +1,6 @@
 {
     "name": "HorizonForge Accounting",
-    "version": "19.0.0.8.0",
+    "version": "19.0.0.9.0",
     "category": "Accounting",
     "summary": "Small-business books on Community: OCA reports, reconciliation and "
                "statement import, contractor starter accounts and journals",
@@ -33,10 +33,12 @@
     ],
     "data": [
         "security/ir.model.access.csv",
+        "security/hf_bank_reconciliation_security.xml",
         "data/statement_import_maps.xml",
         "views/account_journal_dashboard_views.xml",
         "views/account_payment_register_views.xml",
         "views/account_payment_views.xml",
+        "views/hf_bank_reconciliation_views.xml",
         "data/mis_report_styles.xml",
         "data/mis_reports.xml",
         "data/mis_report_instances.xml",

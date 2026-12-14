@@ -1,5 +1,6 @@
 from odoo import models
 from odoo.exceptions import UserError
+from odoo.tools.misc import format_date
 
 
 class AccountJournal(models.Model):
@@ -32,6 +33,19 @@ class AccountJournal(models.Model):
         ))
         for journal in self:
             dashboard_data[journal.id]["hf_checks_to_print"] = counts.get(journal, 0)
+        Rec = self.env["hf.bank.reconciliation"]
+        done = dict(Rec._read_group(
+            [("journal_id", "in", self.ids), ("state", "=", "done")], ["journal_id"], ["statement_date:max"],
+        ))
+        in_progress = {journal for [journal] in Rec._read_group(
+            [("journal_id", "in", self.ids), ("state", "=", "draft")], ["journal_id"],
+        )}
+        for journal in self.filtered(lambda j: j.type == "bank"):
+            last = done.get(journal)
+            dashboard_data[journal.id]["hf_rec"] = {
+                "through": format_date(self.env, last) if last else False,
+                "in_progress": journal in in_progress,
+            }
 
     def action_hf_print_checks(self):
         """Print every check waiting in this journal's queue, in one batch."""
@@ -54,4 +68,19 @@ class AccountJournal(models.Model):
             "view_mode": "list,form",
             "domain": self._hf_checks_to_print_domain(),
             "context": {"create": False, "hf_checks_to_print": True},
+        }
+
+    def action_hf_reconcile(self):
+        """Open the reconciliation in progress, or start a new one."""
+        self.ensure_one()
+        rec = self.env["hf.bank.reconciliation"].search(
+            [("journal_id", "=", self.id), ("state", "=", "draft")], limit=1,
+        )
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Bank Reconciliation"),
+            "res_model": "hf.bank.reconciliation",
+            "view_mode": "form",
+            "res_id": rec.id,
+            "context": {"default_journal_id": self.id, "default_company_id": self.company_id.id},
         }

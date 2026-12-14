@@ -124,7 +124,22 @@ repository root.
   leaves them out of the print queue
 - To do: a test print on real stock to confirm the positions
 
+### M8: Tick-off bank reconciliation ✅
+- `hf.bank.reconciliation`, the statement-match method from `nonprofit_accounting`,
+  reimplemented on `account.move.line`: statement date and ending balance, tick off
+  uncleared items, finish at zero difference, beginning balance from the previous one
+- Items: payments still on the outstanding accounts (In Payment) and entries posted straight
+  to the bank or card account. Finishing creates a statement line per cleared payment,
+  matched with it, so payments and bills become Paid; reopening undoes that
+- Cards reconcile in amounts owed. One in progress per account, reopen only the latest,
+  cleared entries locked against reset to draft
+- Dashboard: "Reconciled through <date>" and a Reconcile button on bank cards
+
 ### Later
+- Reconciliation, next level (to research): upload the bank's CSV on the reconciliation and
+  auto-match rows to uncleared items (amount, check number, date, payee), booking unmatched
+  rows there; OFX/QFX files for exact duplicate detection; later a bank sync provider
+  feeding the same matcher (OCA 19.0 has no US provider: compare SimpleFIN, Plaid, Teller, MX)
 - OFX/QFX import: `account_statement_import_ofx` is now in OCA 19.0; consider adding it
 - Statement of cash flows (indirect method) as an MIS template
 - Report the MIS widget bug upstream (OCA/mis-builder 19.0: the widget reads `props.value`, gone since Odoo 17)
