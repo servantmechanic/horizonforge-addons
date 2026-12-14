@@ -1,9 +1,9 @@
 {
     "name": "HorizonForge Accounting",
-    "version": "19.0.0.7.3",
+    "version": "19.0.0.9.0",
     "category": "Accounting",
     "summary": "Small-business books on Community: OCA reports, reconciliation and "
-               "bank feeds, contractor starter accounts and journals",
+               "statement import, contractor starter accounts and journals",
     # Set, or Odoo parses README.md as reStructuredText and logs errors.
     "description": "Small-business accounting for Odoo Community. See README.md.",
     "author": "Ozark AG LLC",
@@ -28,17 +28,17 @@
         # OCA/account-reconcile and OCA/bank-statement-import
         "account_reconcile_oca",
         "account_in_payment",
-        "account_statement_import_online",
         "account_statement_import_sheet_file_xlsx",
         "account_statement_import_file_reconcile_oca",
-        "account_statement_import_online_plaid",
     ],
     "data": [
         "security/ir.model.access.csv",
+        "security/hf_bank_reconciliation_security.xml",
         "data/statement_import_maps.xml",
         "views/account_journal_dashboard_views.xml",
         "views/account_payment_register_views.xml",
         "views/account_payment_views.xml",
+        "views/hf_bank_reconciliation_views.xml",
         "data/mis_report_styles.xml",
         "data/mis_reports.xml",
         "data/mis_report_instances.xml",

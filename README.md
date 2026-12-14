@@ -18,7 +18,7 @@ Try the school addons on the public demo: <https://school.horizonforge.tech>
 | [`horizonforge_school_attendance`](horizonforge_school_attendance) | Daily attendance by homeroom: present unless recorded, part days, summary report | In development | LGPL-3 |
 | [`horizonforge_school_documents`](horizonforge_school_documents) | Shared school files: schoolwide, per year and per homeroom folders, files on the student | In development | LGPL-3 |
 | [`nonprofit_accounting`](nonprofit_accounting) | Standalone cash-basis ledger for a small nonprofit: deposits, bills, transfers, bank reconciliation, period report. Does not use Odoo's Accounting app | In production | AGPL-3 |
-| [`horizonforge_accounting`](horizonforge_accounting) | Small-business books on Community Accounting and OCA: bank feeds, reconciliation, financial statements, check printing, QuickBooks migration | In development | AGPL-3 |
+| [`horizonforge_accounting`](horizonforge_accounting) | Small-business books on Community Accounting and OCA: bank statement import, reconciliation, financial statements, check printing, QuickBooks migration | In development | AGPL-3 |
 | [`horizonforge_project_custom`](horizonforge_project_custom) | Job tracking for small contractors: portal privacy, timesheet payroll, job costing, job templates | In development | LGPL-3 |
 | [`horizonforge_job_accounting`](horizonforge_job_accounting) | Job profitability, linking the two modules above (installs itself when both are present) | In development | AGPL-3 |
 | [`ozark_timecard`](ozark_timecard) | Printable timecards from Attendances: weekly overtime, pay and paid time off | In production | AGPL-3 |
@@ -34,7 +34,8 @@ and share one version number; see the
   [OCA](https://odoo-community.org) repositories (branch 19.0) on the addons
   path: `server-ux`, `reporting-engine`, `account-financial-tools`,
   `account-financial-reporting`, `mis-builder`, `account-reconcile` and
-  `bank-statement-import`. See [its README](horizonforge_accounting/README.md).
+  `bank-statement-import`. See [its README](horizonforge_accounting/README.md),
+  and [DEPLOY.md](DEPLOY.md) for a production server.
 - The other modules use core Odoo only.
 
 ## Install

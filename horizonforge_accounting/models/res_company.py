@@ -86,8 +86,7 @@ class ResCompany(models.Model):
             ("account_type", "=", "liability_credit_card"),
         ], limit=1)
         # Credit cards are bank journals on the card's liability account, not
-        # core's "credit" type: OCA statement import and online feeds only
-        # accept bank journals.
+        # core's "credit" type: OCA statement import only accepts bank journals.
         journals = [
             ("savings", "SAV", "Savings", "bank", {}),
             ("credit_card", "CARD", "Credit Card", "bank", {"default_account_id": card_account.id}),
